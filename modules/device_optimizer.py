@@ -2,6 +2,7 @@ from datetime import datetime, timedelta
 from typing import Dict, List, Any, Optional, Tuple
 import numpy as np
 from config import Config
+from .device_strategies import DeviceStrategyFactory, DeviceOptimizationStrategy
 
 
 class DeviceOptimizer:
@@ -12,6 +13,8 @@ class DeviceOptimizer:
     2. 设备调度优化
     3. 设备状态控制
     4. 优化效果跟踪
+    
+    使用策略模式封装不同设备类型的优化逻辑。
     """
     
     def __init__(self):
@@ -32,6 +35,9 @@ class DeviceOptimizer:
         
         # 最后优化时间
         self.last_optimization_time: Optional[datetime] = None
+        
+        # 策略工厂
+        self.strategy_factory = DeviceStrategyFactory
     
     def optimize_devices(self, devices: List[Dict[str, Any]], 
                           current_data: Dict[str, Any],
@@ -115,7 +121,7 @@ class DeviceOptimizer:
         """
         groups = {}
         for device in devices:
-            device_type = device.get('type', 'other')
+            device_type = device.get('type', Config.DeviceType.OTHER)
             if device_type not in groups:
                 groups[device_type] = []
             groups[device_type].append(device)
@@ -160,99 +166,24 @@ class DeviceOptimizer:
         # 找出高能耗设备类型
         total_type_power = sum(type_powers.values())
         if total_type_power > 0:
+            # 获取能耗占比阈值
+            percentage_threshold = Config.ENERGY_THRESHOLDS['DEVICE_TYPE_PERCENTAGE_THRESHOLD']
+            
             for device_type, type_power in type_powers.items():
                 percentage = (type_power / total_type_power) * 100
                 
-                # 如果某类型设备占比超过30%，考虑优化
-                if percentage > 30:
-                    optimizations.extend(self._optimize_device_type(
-                        device_type, device_groups.get(device_type, []), 
-                        percentage, type_power
-                    ))
-        
-        return optimizations
-    
-    def _optimize_device_type(self, device_type: str, devices: List[Dict[str, Any]],
-                               percentage: float, type_power: float) -> List[Dict[str, Any]]:
-        """
-        优化特定类型的设备
-        
-        Args:
-            device_type: 设备类型
-            devices: 该类型的设备列表
-            percentage: 能耗占比
-            type_power: 该类型总功率
-            
-        Returns:
-            优化建议列表
-        """
-        optimizations = []
-        
-        if device_type == 'hvac':
-            optimizations.append({
-                'id': f"opt_hvac_{datetime.now().strftime('%Y%m%d%H%M%S')}",
-                'optimization_type': 'hvac_temperature_adjust',
-                'priority': 'high',
-                'title': '空调温度优化',
-                'description': f'空调系统能耗占总能耗的 {percentage:.1f}%，建议调整温度设定：',
-                'expected_saving': 15.0,
-                'actions': [
-                    '夏季将设定温度提高1-2°C',
-                    '冬季将设定温度降低1-2°C',
-                    '启用经济运行模式',
-                    '检查滤网清洁情况'
-                ],
-                'parameters': {
-                    'device_type': 'hvac',
-                    'device_ids': [d['id'] for d in devices],
-                    'reduction_target': 0.15,
-                    'current_power': type_power
-                }
-            })
-        
-        elif device_type == 'lighting':
-            optimizations.append({
-                'id': f"opt_lighting_{datetime.now().strftime('%Y%m%d%H%M%S')}",
-                'optimization_type': 'lighting_optimization',
-                'priority': 'medium',
-                'title': '照明系统优化',
-                'description': f'照明系统能耗占总能耗的 {percentage:.1f}%，建议优化：',
-                'expected_saving': 10.0,
-                'actions': [
-                    '充分利用自然光',
-                    '降低非必要区域亮度',
-                    '关闭无人区域照明',
-                    '启用人体感应'
-                ],
-                'parameters': {
-                    'device_type': 'lighting',
-                    'device_ids': [d['id'] for d in devices],
-                    'reduction_target': 0.10,
-                    'current_power': type_power
-                }
-            })
-        
-        elif device_type == 'server':
-            optimizations.append({
-                'id': f"opt_server_{datetime.now().strftime('%Y%m%d%H%M%S')}",
-                'optimization_type': 'server_load_optimization',
-                'priority': 'medium',
-                'title': '服务器负载优化',
-                'description': f'服务器能耗占总能耗的 {percentage:.1f}%，建议优化：',
-                'expected_saving': 8.0,
-                'actions': [
-                    '优化虚拟机资源分配',
-                    '启用动态电源管理',
-                    '整合低负载服务器',
-                    '清理不必要的服务'
-                ],
-                'parameters': {
-                    'device_type': 'server',
-                    'device_ids': [d['id'] for d in devices],
-                    'reduction_target': 0.08,
-                    'current_power': type_power
-                }
-            })
+                # 如果某类型设备占比超过阈值，考虑优化
+                if percentage > percentage_threshold:
+                    # 使用策略模式生成优化建议
+                    strategy = self.strategy_factory.get_strategy(device_type)
+                    context = {
+                        'percentage': percentage,
+                        'type_power': type_power
+                    }
+                    device_optimizations = strategy.generate_optimization(
+                        device_groups.get(device_type, []), context
+                    )
+                    optimizations.extend(device_optimizations)
         
         return optimizations
     
@@ -274,62 +205,88 @@ class DeviceOptimizer:
             strategy_type = strategy.get('strategy_type')
             parameters = strategy.get('parameters', {})
             
-            if strategy_type == 'time_optimization':
+            if strategy_type == Config.StrategyType.TIME_OPTIMIZATION:
                 action = parameters.get('action')
                 
                 if action == 'peak_hour_reduction':
                     # 高峰时段削减
-                    for device_type, devices in device_groups.items():
-                        if device_type in ['hvac', 'lighting']:
+                    # 获取高峰时段削减目标设备类型（从配置）
+                    target_types = Config.PEAK_HOUR_REDUCTION_DEVICE_TYPES
+                    
+                    for device_type in target_types:
+                        if device_type in device_groups:
+                            devices = device_groups[device_type]
+                            strategy_instance = self.strategy_factory.get_strategy(device_type)
+                            device_name = strategy_instance.get_device_name()
+                            
+                            # 获取削减目标百分比
+                            reduction_percentage = parameters.get(
+                                'reduction_percentage',
+                                Config.REDUCTION_TARGETS['by_strategy']['peak_hour_reduction']
+                            )
+                            
                             optimizations.append({
                                 'id': f"opt_peak_{device_type}_{datetime.now().strftime('%Y%m%d%H%M%S')}",
-                                'optimization_type': 'peak_hour_reduction',
-                                'priority': strategy.get('priority', 'high'),
-                                'title': f'{self._get_device_type_name(device_type)}高峰时段削减',
-                                'description': f'高峰时段建议降低{self._get_device_type_name(device_type)}负载：',
+                                'optimization_type': Config.OptimizationType.PEAK_HOUR_REDUCTION,
+                                'priority': strategy.get('priority', Config.Priority.HIGH),
+                                'title': f'{device_name}高峰时段削减',
+                                'description': f'高峰时段建议降低{device_name}负载：',
                                 'expected_saving': strategy.get('expected_saving', 10.0),
                                 'actions': strategy.get('actions', []),
                                 'parameters': {
                                     'device_type': device_type,
                                     'device_ids': [d['id'] for d in devices],
-                                    'reduction_percentage': parameters.get('reduction_percentage', 0.2),
-                                    'duration_hours': parameters.get('duration_hours', 2)
+                                    'reduction_percentage': reduction_percentage,
+                                    'duration_hours': parameters.get('duration_hours', Config.TIME_RANGES['PEAK_REDUCTION_DURATION_HOURS'])
                                 }
                             })
                 
                 elif action == 'weekend_mode':
                     # 周末模式
                     for device_type, devices in device_groups.items():
+                        strategy_instance = self.strategy_factory.get_strategy(device_type)
+                        device_name = strategy_instance.get_device_name()
+                        
+                        reduction_percentage = parameters.get(
+                            'reduction_percentage',
+                            Config.REDUCTION_TARGETS['by_strategy']['weekend_mode']
+                        )
+                        
                         optimizations.append({
                             'id': f"opt_weekend_{device_type}_{datetime.now().strftime('%Y%m%d%H%M%S')}",
-                            'optimization_type': 'weekend_mode',
-                            'priority': 'high',
-                            'title': f'{self._get_device_type_name(device_type)}周末节能模式',
-                            'description': f'周末建议启用{self._get_device_type_name(device_type)}节能模式：',
+                            'optimization_type': Config.OptimizationType.WEEKEND_MODE,
+                            'priority': Config.Priority.HIGH,
+                            'title': f'{device_name}周末节能模式',
+                            'description': f'周末建议启用{device_name}节能模式：',
                             'expected_saving': strategy.get('expected_saving', 25.0),
                             'actions': strategy.get('actions', []),
                             'parameters': {
                                 'device_type': device_type,
                                 'device_ids': [d['id'] for d in devices],
-                                'reduction_percentage': parameters.get('reduction_percentage', 0.3)
+                                'reduction_percentage': reduction_percentage
                             }
                         })
             
-            elif strategy_type == 'energy_reduction':
+            elif strategy_type == Config.StrategyType.ENERGY_REDUCTION:
                 # 能耗削减策略
                 action = parameters.get('action')
                 
                 if action == 'immediate_reduction':
+                    reduction_percentage = parameters.get(
+                        'reduction_percentage',
+                        Config.REDUCTION_TARGETS['by_strategy']['immediate_reduction']
+                    )
+                    
                     optimizations.append({
                         'id': f"opt_immediate_{datetime.now().strftime('%Y%m%d%H%M%S')}",
-                        'optimization_type': 'immediate_reduction',
-                        'priority': 'high',
+                        'optimization_type': Config.OptimizationType.IMMEDIATE_REDUCTION,
+                        'priority': Config.Priority.HIGH,
                         'title': '紧急能耗削减',
                         'description': strategy.get('description', '需要立即采取节能措施'),
                         'expected_saving': strategy.get('expected_saving', 20.0),
                         'actions': strategy.get('actions', []),
                         'parameters': {
-                            'reduction_percentage': parameters.get('reduction_percentage', 0.3),
+                            'reduction_percentage': reduction_percentage,
                             'current_ratio': parameters.get('current_ratio', 1.0)
                         }
                     })
@@ -350,53 +307,13 @@ class DeviceOptimizer:
         """
         optimizations = []
         
-        # 服务器负载均衡
-        if 'server' in device_groups:
-            servers = device_groups['server']
-            if len(servers) > 1:
-                # 多服务器场景，建议负载均衡
-                optimizations.append({
-                    'id': f"opt_lb_server_{datetime.now().strftime('%Y%m%d%H%M%S')}",
-                    'optimization_type': 'load_balance',
-                    'priority': 'medium',
-                    'title': '服务器负载均衡优化',
-                    'description': f'当前有 {len(servers)} 台服务器运行，建议优化负载分配：',
-                    'expected_saving': 10.0,
-                    'actions': [
-                        '启用动态负载均衡',
-                        '将负载分散到多台服务器',
-                        '考虑整合低负载服务器',
-                        '启用服务器休眠策略'
-                    ],
-                    'parameters': {
-                        'device_type': 'server',
-                        'device_ids': [d['id'] for d in servers],
-                        'server_count': len(servers)
-                    }
-                })
-        
-        # 空调负载均衡
-        if 'hvac' in device_groups:
-            hvacs = device_groups['hvac']
-            if len(hvacs) > 1:
-                optimizations.append({
-                    'id': f"opt_lb_hvac_{datetime.now().strftime('%Y%m%d%H%M%S')}",
-                    'optimization_type': 'load_balance',
-                    'priority': 'low',
-                    'title': '空调系统负载均衡',
-                    'description': f'当前有 {len(hvacs)} 套空调系统运行，建议优化：',
-                    'expected_saving': 5.0,
-                    'actions': [
-                        '统一调度各区域空调',
-                        '根据人员密度调整',
-                        '避免重复制冷/制热',
-                        '利用新风系统'
-                    ],
-                    'parameters': {
-                        'device_type': 'hvac',
-                        'device_ids': [d['id'] for d in hvacs]
-                    }
-                })
+        # 遍历所有设备类型，使用策略生成负载均衡建议
+        for device_type, devices in device_groups.items():
+            strategy = self.strategy_factory.get_strategy(device_type)
+            load_balance_opt = strategy.generate_load_balance_optimization(devices)
+            
+            if load_balance_opt:
+                optimizations.append(load_balance_opt)
         
         return optimizations
     
@@ -416,42 +333,42 @@ class DeviceOptimizer:
         current_weekday = current_time.weekday()
         
         # 工作日下班时间优化
-        if current_weekday < 5 and 17 <= current_hour < 19:
+        end_day_start = Config.TIME_RANGES['END_OF_DAY_START_HOUR']
+        end_day_end = Config.TIME_RANGES['END_OF_DAY_END_HOUR']
+        
+        if current_weekday < 5 and end_day_start <= current_hour < end_day_end:
             # 临近下班时间
+            strategy_actions = Config.GENERAL_STRATEGY_ACTIONS.get('end_of_day_preparation', {})
+            
             optimizations.append({
                 'id': f"opt_schedule_endofday_{datetime.now().strftime('%Y%m%d%H%M%S')}",
-                'optimization_type': 'schedule_optimization',
-                'priority': 'medium',
-                'title': '下班前节能准备',
-                'description': '临近下班时间，建议提前准备节能：',
-                'expected_saving': 8.0,
-                'actions': [
-                    '提前关闭部分空调',
-                    '逐步降低照明亮度',
-                    '提醒员工关闭个人设备',
-                    '准备启用夜间模式'
-                ],
+                'optimization_type': Config.OptimizationType.SCHEDULE_OPTIMIZATION,
+                'priority': Config.Priority.MEDIUM,
+                'title': strategy_actions.get('title', '下班前节能准备'),
+                'description': strategy_actions.get('description', '临近下班时间，建议提前准备节能：'),
+                'expected_saving': Config.EXPECTED_SAVINGS['schedule_optimization']['end_of_day_preparation'],
+                'actions': strategy_actions.get('actions', []),
                 'parameters': {
                     'action': 'end_of_day_preparation',
-                    'time_to_end': 19 - current_hour
+                    'time_to_end': end_day_end - current_hour
                 }
             })
         
         # 早晨开机优化
-        if current_weekday < 5 and 6 <= current_hour < 8:
+        morning_start = Config.TIME_RANGES['MORNING_STARTUP_START_HOUR']
+        morning_end = Config.TIME_RANGES['MORNING_STARTUP_END_HOUR']
+        
+        if current_weekday < 5 and morning_start <= current_hour < morning_end:
+            strategy_actions = Config.GENERAL_STRATEGY_ACTIONS.get('staged_startup', {})
+            
             optimizations.append({
                 'id': f"opt_schedule_start_{datetime.now().strftime('%Y%m%d%H%M%S')}",
-                'optimization_type': 'schedule_optimization',
-                'priority': 'medium',
-                'title': '早晨开机优化',
-                'description': '上班前时段，建议分阶段启动设备：',
-                'expected_saving': 5.0,
-                'actions': [
-                    '分阶段启动空调系统',
-                    '根据人员到岗情况开启照明',
-                    '提前预冷/预热主要区域',
-                    '避免所有设备同时启动'
-                ],
+                'optimization_type': Config.OptimizationType.SCHEDULE_OPTIMIZATION,
+                'priority': Config.Priority.MEDIUM,
+                'title': strategy_actions.get('title', '早晨开机优化'),
+                'description': strategy_actions.get('description', '上班前时段，建议分阶段启动设备：'),
+                'expected_saving': Config.EXPECTED_SAVINGS['schedule_optimization']['staged_startup'],
+                'actions': strategy_actions.get('actions', []),
                 'parameters': {
                     'action': 'staged_startup',
                     'start_hour': current_hour
@@ -462,7 +379,7 @@ class DeviceOptimizer:
     
     def _get_device_type_name(self, device_type: str) -> str:
         """
-        获取设备类型的中文名称
+        获取设备类型的中文名称（使用配置常量）
         
         Args:
             device_type: 设备类型代码
@@ -470,14 +387,7 @@ class DeviceOptimizer:
         Returns:
             中文名称
         """
-        type_names = {
-            'hvac': '空调系统',
-            'lighting': '照明系统',
-            'server': '服务器',
-            'pump': '水泵系统',
-            'other': '其他设备'
-        }
-        return type_names.get(device_type, device_type)
+        return Config.DeviceType.TYPE_NAMES.get(device_type, device_type)
     
     def _record_optimization(self, optimizations: List[Dict[str, Any]], 
                                current_power: float):
@@ -508,7 +418,7 @@ class DeviceOptimizer:
         
         Args:
             device_id: 设备ID
-            action: 控制动作
+            action: 控制动作（使用配置常量）
             parameters: 控制参数
             
         Returns:
@@ -519,7 +429,7 @@ class DeviceOptimizer:
         # 记录设备状态变更
         if device_id not in self.device_states:
             self.device_states[device_id] = {
-                'state': 'unknown',
+                'state': Config.DeviceAction.STATE_UNKNOWN,
                 'last_change': None,
                 'control_history': []
             }
@@ -533,32 +443,32 @@ class DeviceOptimizer:
         }
         
         # 模拟设备控制
-        if action == 'turn_on':
-            self.device_states[device_id]['state'] = 'active'
+        if action == Config.DeviceAction.TURN_ON:
+            self.device_states[device_id]['state'] = Config.DeviceAction.STATE_ACTIVE
             self.device_states[device_id]['last_change'] = datetime.now()
             self.device_states[device_id]['control_history'].append({
-                'action': 'turn_on',
+                'action': Config.DeviceAction.TURN_ON,
                 'timestamp': datetime.now().isoformat()
             })
             result['success'] = True
             result['message'] = f'设备 {device_id} 已开启'
         
-        elif action == 'turn_off':
-            self.device_states[device_id]['state'] = 'inactive'
+        elif action == Config.DeviceAction.TURN_OFF:
+            self.device_states[device_id]['state'] = Config.DeviceAction.STATE_INACTIVE
             self.device_states[device_id]['last_change'] = datetime.now()
             self.device_states[device_id]['control_history'].append({
-                'action': 'turn_off',
+                'action': Config.DeviceAction.TURN_OFF,
                 'timestamp': datetime.now().isoformat()
             })
             result['success'] = True
             result['message'] = f'设备 {device_id} 已关闭'
         
-        elif action == 'set_temperature':
+        elif action == Config.DeviceAction.SET_TEMPERATURE:
             temperature = parameters.get('temperature')
             if temperature:
                 self.device_states[device_id]['target_temperature'] = temperature
                 self.device_states[device_id]['control_history'].append({
-                    'action': 'set_temperature',
+                    'action': Config.DeviceAction.SET_TEMPERATURE,
                     'temperature': temperature,
                     'timestamp': datetime.now().isoformat()
                 })
@@ -567,12 +477,12 @@ class DeviceOptimizer:
             else:
                 result['message'] = '缺少温度参数'
         
-        elif action == 'set_brightness':
+        elif action == Config.DeviceAction.SET_BRIGHTNESS:
             brightness = parameters.get('brightness')
             if brightness is not None:
                 self.device_states[device_id]['brightness'] = brightness
                 self.device_states[device_id]['control_history'].append({
-                    'action': 'set_brightness',
+                    'action': Config.DeviceAction.SET_BRIGHTNESS,
                     'brightness': brightness,
                     'timestamp': datetime.now().isoformat()
                 })
@@ -581,19 +491,19 @@ class DeviceOptimizer:
             else:
                 result['message'] = '缺少亮度参数'
         
-        elif action == 'enable_eco_mode':
+        elif action == Config.DeviceAction.ENABLE_ECO_MODE:
             self.device_states[device_id]['eco_mode'] = True
             self.device_states[device_id]['control_history'].append({
-                'action': 'enable_eco_mode',
+                'action': Config.DeviceAction.ENABLE_ECO_MODE,
                 'timestamp': datetime.now().isoformat()
             })
             result['success'] = True
             result['message'] = f'设备 {device_id} 已启用节能模式'
         
-        elif action == 'disable_eco_mode':
+        elif action == Config.DeviceAction.DISABLE_ECO_MODE:
             self.device_states[device_id]['eco_mode'] = False
             self.device_states[device_id]['control_history'].append({
-                'action': 'disable_eco_mode',
+                'action': Config.DeviceAction.DISABLE_ECO_MODE,
                 'timestamp': datetime.now().isoformat()
             })
             result['success'] = True

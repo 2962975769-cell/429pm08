@@ -2,6 +2,7 @@ from datetime import datetime, timedelta
 from typing import Dict, List, Any, Optional, Tuple
 import numpy as np
 from config import Config
+from .device_strategies import DeviceStrategyFactory
 
 
 class EnergyStrategy:
@@ -13,6 +14,8 @@ class EnergyStrategy:
     3. 温度设定优化策略
     4. 负载均衡策略
     5. 预测性节能策略
+    
+    使用配置常量替代硬编码值，提高系统的可配置性和可维护性。
     """
     
     def __init__(self):
@@ -31,6 +34,9 @@ class EnergyStrategy:
         
         # 策略历史记录
         self.strategy_history: List[Dict[str, Any]] = []
+        
+        # 策略工厂
+        self.strategy_factory = DeviceStrategyFactory
     
     def generate_strategies(self, current_data: Dict[str, Any], 
                              historical_data: List[Dict[str, Any]] = None,
@@ -78,7 +84,7 @@ class EnergyStrategy:
         
         # 排序策略（按优先级和预期节能量）
         strategies.sort(key=lambda x: (
-            self._priority_to_number(x.get('priority', 'medium')),
+            self._priority_to_number(x.get('priority', Config.Priority.MEDIUM)),
             -x.get('expected_saving', 0)
         ))
         
@@ -89,9 +95,16 @@ class EnergyStrategy:
         return strategies
     
     def _priority_to_number(self, priority: str) -> int:
-        """将优先级字符串转换为数字用于排序"""
-        priority_map = {'high': 0, 'medium': 1, 'low': 2}
-        return priority_map.get(priority, 1)
+        """
+        将优先级字符串转换为数字用于排序（使用配置常量）
+        
+        Args:
+            priority: 优先级字符串
+            
+        Returns:
+            优先级数字（数字越小优先级越高）
+        """
+        return Config.Priority.PRIORITY_WEIGHT.get(priority, 1)
     
     def _generate_time_based_strategies(self, current_time: datetime, 
                                          current_data: Dict[str, Any]) -> List[Dict[str, Any]]:
@@ -118,39 +131,48 @@ class EnergyStrategy:
         
         # 1. 高峰时段策略
         if is_peak:
+            # 从配置获取策略动作
+            strategy_actions = Config.GENERAL_STRATEGY_ACTIONS.get('peak_hour_reduction', {})
+            
+            # 获取预期节能值
+            expected_saving = (
+                Config.EXPECTED_SAVINGS['time_optimization']['peak_hour_weekday'] 
+                if is_weekday 
+                else Config.EXPECTED_SAVINGS['time_optimization']['peak_hour_weekend']
+            )
+            
+            priority = Config.Priority.HIGH if is_weekday else Config.Priority.MEDIUM
+            
             strategy = {
-                'strategy_type': 'time_optimization',
-                'priority': 'high' if is_weekday else 'medium',
-                'title': '高峰时段节能建议',
-                'description': f'当前处于用电高峰时段（{current_hour}:00），建议采取以下节能措施：',
-                'expected_saving': 15.0 if is_weekday else 10.0,
-                'actions': [
-                    '适当提高空调设定温度（夏季+1-2°C，冬季-1-2°C）',
-                    '关闭非必要区域的照明',
-                    '暂停非紧急设备运行',
-                    '优化通风系统运行'
-                ],
+                'strategy_type': Config.StrategyType.TIME_OPTIMIZATION,
+                'priority': priority,
+                'title': strategy_actions.get('title', '高峰时段节能建议'),
+                'description': strategy_actions.get('description', '').format(hour=current_hour),
+                'expected_saving': expected_saving,
+                'actions': strategy_actions.get('actions', []),
                 'parameters': {
                     'action': 'peak_hour_reduction',
-                    'reduction_percentage': self.reduction_percentages['high'] if is_weekday else self.reduction_percentages['medium'],
-                    'duration_hours': 2
+                    'reduction_percentage': (
+                        self.reduction_percentages[Config.Priority.HIGH] 
+                        if is_weekday 
+                        else self.reduction_percentages[Config.Priority.MEDIUM]
+                    ),
+                    'duration_hours': Config.TIME_RANGES['PEAK_REDUCTION_DURATION_HOURS']
                 }
             }
             strategies.append(strategy)
         
         # 2. 低谷时段策略
         elif is_off_peak:
+            strategy_actions = Config.GENERAL_STRATEGY_ACTIONS.get('off_peak_utilization', {})
+            
             strategy = {
-                'strategy_type': 'time_optimization',
-                'priority': 'medium',
-                'title': '低谷时段优化建议',
-                'description': '当前处于用电低谷时段，可以利用低电价进行储能或延迟任务：',
-                'expected_saving': 8.0,
-                'actions': [
-                    '将高能耗任务转移到此时段执行',
-                    '利用冰蓄冷/储热系统进行能量存储',
-                    '进行设备维护和测试'
-                ],
+                'strategy_type': Config.StrategyType.TIME_OPTIMIZATION,
+                'priority': Config.Priority.MEDIUM,
+                'title': strategy_actions.get('title', '低谷时段优化建议'),
+                'description': strategy_actions.get('description', ''),
+                'expected_saving': Config.EXPECTED_SAVINGS['time_optimization']['off_peak'],
+                'actions': strategy_actions.get('actions', []),
                 'parameters': {
                     'action': 'off_peak_utilization',
                     'preferred_hours': self.off_peak_hours
@@ -160,39 +182,36 @@ class EnergyStrategy:
         
         # 3. 周末节能策略
         if not is_weekday:
+            strategy_actions = Config.GENERAL_STRATEGY_ACTIONS.get('weekend_mode', {})
+            
             strategy = {
-                'strategy_type': 'time_optimization',
-                'priority': 'high',
-                'title': '周末节能模式',
-                'description': '今天是周末，建议启用周末节能模式：',
-                'expected_saving': 25.0,
-                'actions': [
-                    '将空调设置为节能模式或关闭',
-                    '只保留必要区域的照明',
-                    '关闭非必要服务器和设备',
-                    '启用定时开关'
-                ],
+                'strategy_type': Config.StrategyType.TIME_OPTIMIZATION,
+                'priority': Config.Priority.HIGH,
+                'title': strategy_actions.get('title', '周末节能模式'),
+                'description': strategy_actions.get('description', ''),
+                'expected_saving': Config.EXPECTED_SAVINGS['time_optimization']['weekend_mode'],
+                'actions': strategy_actions.get('actions', []),
                 'parameters': {
                     'action': 'weekend_mode',
-                    'reduction_percentage': self.reduction_percentages['high']
+                    'reduction_percentage': self.reduction_percentages[Config.Priority.HIGH]
                 }
             }
             strategies.append(strategy)
         
         # 4. 夜间节能策略
-        if 22 <= current_hour or current_hour < 6:
+        night_start = Config.TIME_RANGES['NIGHT_START_HOUR']
+        night_end = Config.TIME_RANGES['NIGHT_END_HOUR']
+        
+        if current_hour >= night_start or current_hour < night_end:
+            strategy_actions = Config.GENERAL_STRATEGY_ACTIONS.get('nightly_check', {})
+            
             strategy = {
-                'strategy_type': 'time_optimization',
-                'priority': 'medium',
-                'title': '夜间节能检查',
-                'description': '当前是夜间时段，请检查：',
-                'expected_saving': 12.0,
-                'actions': [
-                    '确认所有非必要设备已关闭',
-                    '检查空调是否已调整到夜间模式',
-                    '确认照明系统已按计划关闭',
-                    '检查是否有设备异常运行'
-                ],
+                'strategy_type': Config.StrategyType.TIME_OPTIMIZATION,
+                'priority': Config.Priority.MEDIUM,
+                'title': strategy_actions.get('title', '夜间节能检查'),
+                'description': strategy_actions.get('description', ''),
+                'expected_saving': Config.EXPECTED_SAVINGS['time_optimization']['nightly_check'],
+                'actions': strategy_actions.get('actions', []),
                 'parameters': {
                     'action': 'nightly_check',
                     'recommended_shutdown': True
@@ -220,7 +239,9 @@ class EnergyStrategy:
         current_power = current_data.get('total_power', 0)
         
         # 分析历史数据
-        if historical_data and len(historical_data) > 10:
+        min_data_for_strategy = Config.ENERGY_THRESHOLDS['MIN_HISTORICAL_DATA_FOR_STRATEGY']
+        
+        if historical_data and len(historical_data) > min_data_for_strategy:
             # 计算历史平均值
             historical_powers = [d.get('power', d.get('total_power', 0)) for d in historical_data]
             avg_power = np.mean(historical_powers)
@@ -230,45 +251,48 @@ class EnergyStrategy:
             ratio_to_avg = current_power / avg_power if avg_power > 0 else 1
             ratio_to_max = current_power / max_power if max_power > 0 else 1
             
+            # 获取阈值配置
+            ratio_to_avg_high = Config.ENERGY_THRESHOLDS['RATIO_TO_AVG_HIGH']
+            ratio_to_max_warning = Config.ENERGY_THRESHOLDS['RATIO_TO_MAX_WARNING']
+            
             # 高能耗策略
-            if ratio_to_avg > 1.3:
+            if ratio_to_avg > ratio_to_avg_high:
+                strategy_actions = Config.GENERAL_STRATEGY_ACTIONS.get('high_energy_warning', {})
+                
                 strategy = {
-                    'strategy_type': 'energy_reduction',
-                    'priority': 'high',
-                    'title': '能耗偏高预警',
-                    'description': f'当前能耗（{current_power:.1f}）比历史平均值高出 {(ratio_to_avg-1)*100:.1f}%，建议立即采取节能措施：',
-                    'expected_saving': 20.0,
-                    'actions': [
-                        '立即排查是否有设备异常运行',
-                        '检查是否有未关闭的设备',
-                        '临时降低空调负载',
-                        '关闭非必要照明'
-                    ],
+                    'strategy_type': Config.StrategyType.ENERGY_REDUCTION,
+                    'priority': Config.Priority.HIGH,
+                    'title': strategy_actions.get('title', '能耗偏高预警'),
+                    'description': strategy_actions.get('description', '').format(
+                        power=current_power, 
+                        ratio=(ratio_to_avg - 1) * 100
+                    ),
+                    'expected_saving': Config.EXPECTED_SAVINGS['energy_reduction']['high_energy'],
+                    'actions': strategy_actions.get('actions', []),
                     'parameters': {
                         'action': 'immediate_reduction',
-                        'reduction_percentage': self.reduction_percentages['high'],
+                        'reduction_percentage': self.reduction_percentages[Config.Priority.HIGH],
                         'current_ratio': ratio_to_avg
                     }
                 }
                 strategies.append(strategy)
             
             # 接近峰值策略
-            elif ratio_to_max > 0.9:
+            elif ratio_to_max > ratio_to_max_warning:
+                strategy_actions = Config.GENERAL_STRATEGY_ACTIONS.get('peak_avoidance', {})
+                
                 strategy = {
-                    'strategy_type': 'energy_reduction',
-                    'priority': 'high',
-                    'title': '接近历史峰值能耗',
-                    'description': f'当前能耗已接近历史峰值（{ratio_to_max*100:.1f}%），建议采取限载措施：',
-                    'expected_saving': 15.0,
-                    'actions': [
-                        '启动负载均衡策略',
-                        '延迟非紧急任务',
-                        '启用备用电源或储能系统',
-                        '考虑需求响应'
-                    ],
+                    'strategy_type': Config.StrategyType.ENERGY_REDUCTION,
+                    'priority': Config.Priority.HIGH,
+                    'title': strategy_actions.get('title', '接近历史峰值能耗'),
+                    'description': strategy_actions.get('description', '').format(
+                        ratio=ratio_to_max * 100
+                    ),
+                    'expected_saving': Config.EXPECTED_SAVINGS['energy_reduction']['peak_avoidance'],
+                    'actions': strategy_actions.get('actions', []),
                     'parameters': {
                         'action': 'peak_avoidance',
-                        'reduction_percentage': self.reduction_percentages['medium']
+                        'reduction_percentage': self.reduction_percentages[Config.Priority.MEDIUM]
                     }
                 }
                 strategies.append(strategy)
@@ -292,87 +316,43 @@ class EnergyStrategy:
         # 按设备类型分组
         device_groups = {}
         for device in devices:
-            device_type = device.get('type', 'other')
+            device_type = device.get('type', Config.DeviceType.OTHER)
             if device_type not in device_groups:
                 device_groups[device_type] = []
             device_groups[device_type].append(device)
         
-        # 1. HVAC设备策略
-        if 'hvac' in device_groups:
-            hvac_devices = device_groups['hvac']
-            active_hvac = [d for d in hvac_devices if d.get('status') == 'active']
+        # 使用策略工厂生成各设备类型的策略
+        for device_type, devices_in_group in device_groups.items():
+            active_devices = [
+                d for d in devices_in_group 
+                if d.get('status') == Config.DeviceAction.STATE_ACTIVE
+            ]
             
-            if active_hvac:
-                strategy = {
-                    'strategy_type': 'device_optimization',
-                    'priority': 'medium',
-                    'title': '空调系统优化建议',
-                    'description': f'当前有 {len(active_hvac)} 套空调系统运行，建议优化：',
-                    'expected_saving': 12.0,
-                    'actions': [
-                        f'夏季建议将温度设定在 {self.temperature_range[1]}°C 以上',
-                        f'冬季建议将温度设定在 {self.temperature_range[0]}°C 以下',
-                        '定期检查空调滤网清洁情况',
-                        '考虑分区控制，只在有人区域运行',
-                        '利用自然通风减少空调使用'
-                    ],
-                    'parameters': {
-                        'action': 'hvac_optimization',
-                        'device_ids': [d['id'] for d in active_hvac],
-                        'recommended_temp_range': self.temperature_range
-                    }
-                }
-                strategies.append(strategy)
-        
-        # 2. 照明设备策略
-        if 'lighting' in device_groups:
-            lighting_devices = device_groups['lighting']
-            active_lighting = [d for d in lighting_devices if d.get('status') == 'active']
+            if not active_devices:
+                continue
             
-            if active_lighting:
-                strategy = {
-                    'strategy_type': 'device_optimization',
-                    'priority': 'low',
-                    'title': '照明系统优化建议',
-                    'description': f'当前有 {len(active_lighting)} 套照明系统运行，建议优化：',
-                    'expected_saving': 8.0,
-                    'actions': [
-                        '充分利用自然光，关闭不必要的照明',
-                        '将照明调整到合适亮度（避免过亮）',
-                        '启用人体感应和定时开关',
-                        '使用LED等高效照明设备',
-                        '分区控制照明系统'
-                    ],
-                    'parameters': {
-                        'action': 'lighting_optimization',
-                        'device_ids': [d['id'] for d in active_lighting]
-                    }
-                }
-                strategies.append(strategy)
-        
-        # 3. 服务器设备策略
-        if 'server' in device_groups:
-            server_devices = device_groups['server']
-            active_servers = [d for d in server_devices if d.get('status') == 'active']
+            # 对于服务器类型，需要至少2台才能生成特定策略
+            if device_type == Config.DeviceType.SERVER:
+                if len(active_devices) <= 1:
+                    continue
             
-            if len(active_servers) > 1:
+            # 获取策略实例
+            strategy_instance = self.strategy_factory.get_strategy(device_type)
+            device_name = strategy_instance.get_device_name()
+            
+            # 生成优化建议（复用策略逻辑）
+            optimizations = strategy_instance.generate_optimization(active_devices, {'percentage': 0})
+            
+            for opt in optimizations:
+                # 转换为策略格式
                 strategy = {
-                    'strategy_type': 'device_optimization',
-                    'priority': 'medium',
-                    'title': '服务器资源优化建议',
-                    'description': f'当前有 {len(active_servers)} 台服务器运行，建议优化：',
-                    'expected_saving': 10.0,
-                    'actions': [
-                        '实施虚拟化和容器化，提高资源利用率',
-                        '启用服务器休眠和动态电源管理',
-                        '优化负载均衡，避免资源浪费',
-                        '定期清理不必要的服务和进程',
-                        '考虑服务器整合'
-                    ],
-                    'parameters': {
-                        'action': 'server_optimization',
-                        'device_ids': [d['id'] for d in active_servers]
-                    }
+                    'strategy_type': Config.StrategyType.DEVICE_OPTIMIZATION,
+                    'priority': opt.get('priority', Config.Priority.MEDIUM),
+                    'title': opt.get('title', f'{device_name}优化建议'),
+                    'description': opt.get('description', f'当前有 {len(active_devices)} 套{device_name}运行，建议优化：'),
+                    'expected_saving': opt.get('expected_saving', 10.0),
+                    'actions': opt.get('actions', []),
+                    'parameters': opt.get('parameters', {})
                 }
                 strategies.append(strategy)
         
@@ -392,7 +372,10 @@ class EnergyStrategy:
         """
         strategies = []
         
-        if len(historical_data) < 50:
+        # 获取最小数据量要求
+        min_data_for_analysis = Config.ENERGY_THRESHOLDS['MIN_HISTORICAL_DATA_FOR_ANALYSIS']
+        
+        if len(historical_data) < min_data_for_analysis:
             return strategies
         
         # 分析每日模式
@@ -410,24 +393,25 @@ class EnergyStrategy:
                 
                 # 找出异常高能耗的时段
                 current_hour = current_time.hour
+                hour_avg_ratio_threshold = Config.ENERGY_THRESHOLDS['HOUR_AVG_RATIO_THRESHOLD']
                 
                 if current_hour in hourly_stats.index:
                     current_mean = hourly_stats.loc[current_hour, 'mean']
                     overall_mean = df['power'].mean()
                     
-                    if current_mean > overall_mean * 1.2:
+                    if current_mean > overall_mean * hour_avg_ratio_threshold:
+                        strategy_actions = Config.GENERAL_STRATEGY_ACTIONS.get('peak_prevention', {})
+                        
                         strategy = {
-                            'strategy_type': 'historical_optimization',
-                            'priority': 'medium',
-                            'title': '历史高能耗时段提醒',
-                            'description': f'根据历史数据，{current_hour}:00 时段通常能耗较高（比平均值高 {((current_mean/overall_mean)-1)*100:.1f}%），建议提前采取预防措施：',
-                            'expected_saving': 10.0,
-                            'actions': [
-                                '提前降低其他设备负载',
-                                '做好储能准备',
-                                '考虑预冷/预热策略',
-                                '优化生产计划避开高峰'
-                            ],
+                            'strategy_type': Config.StrategyType.HISTORICAL_OPTIMIZATION,
+                            'priority': Config.Priority.MEDIUM,
+                            'title': strategy_actions.get('title', '历史高能耗时段提醒'),
+                            'description': strategy_actions.get('description', '').format(
+                                hour=current_hour,
+                                ratio=((current_mean / overall_mean) - 1) * 100
+                            ),
+                            'expected_saving': Config.EXPECTED_SAVINGS['historical_optimization']['peak_prevention'],
+                            'actions': strategy_actions.get('actions', []),
                             'parameters': {
                                 'action': 'peak_prevention',
                                 'high_energy_hours': [current_hour]
@@ -438,20 +422,20 @@ class EnergyStrategy:
                 # 分析周末 vs 工作日
                 weekday_mean = df[df['weekday'] < 5]['power'].mean()
                 weekend_mean = df[df['weekday'] >= 5]['power'].mean()
+                weekend_ratio_threshold = Config.ENERGY_THRESHOLDS['WEEKEND_WEEKDAY_RATIO_THRESHOLD']
                 
-                if weekday_mean > 0 and (weekend_mean / weekday_mean) > 0.7:
+                if weekday_mean > 0 and (weekend_mean / weekday_mean) > weekend_ratio_threshold:
+                    strategy_actions = Config.GENERAL_STRATEGY_ACTIONS.get('weekend_audit', {})
+                    
                     strategy = {
-                        'strategy_type': 'historical_optimization',
-                        'priority': 'medium',
-                        'title': '周末能耗偏高提醒',
-                        'description': f'历史数据显示周末能耗为工作日的 {(weekend_mean/weekday_mean)*100:.1f}%，建议检查周末节能策略执行情况：',
-                        'expected_saving': 15.0,
-                        'actions': [
-                            '确认周末是否有不必要的设备运行',
-                            '检查定时开关是否正常工作',
-                            '优化周末值班人员安排',
-                            '考虑远程监控和控制'
-                        ],
+                        'strategy_type': Config.StrategyType.HISTORICAL_OPTIMIZATION,
+                        'priority': Config.Priority.MEDIUM,
+                        'title': strategy_actions.get('title', '周末能耗偏高提醒'),
+                        'description': strategy_actions.get('description', '').format(
+                            ratio=(weekend_mean / weekday_mean) * 100
+                        ),
+                        'expected_saving': Config.EXPECTED_SAVINGS['historical_optimization']['weekend_audit'],
+                        'actions': strategy_actions.get('actions', []),
                         'parameters': {
                             'action': 'weekend_audit',
                             'weekday_mean': weekday_mean,
@@ -483,6 +467,12 @@ class EnergyStrategy:
         current_time = datetime.now()
         current_hour = current_time.hour
         
+        # 获取时间范围配置
+        hours_to_peak_min = Config.TIME_RANGES['HOURS_TO_PEAK_MIN']
+        hours_to_peak_max = Config.TIME_RANGES['HOURS_TO_PEAK_MAX']
+        hours_to_off_peak_min = Config.TIME_RANGES['HOURS_TO_OFF_PEAK_MIN']
+        hours_to_off_peak_max = Config.TIME_RANGES['HOURS_TO_OFF_PEAK_MAX']
+        
         # 预测即将到来的高峰
         next_peak_hours = []
         for start, end in self.peak_hours:
@@ -493,19 +483,20 @@ class EnergyStrategy:
             next_start, next_end = next_peak_hours[0]
             hours_to_peak = next_start - current_hour
             
-            if 0 < hours_to_peak <= 2:
+            if hours_to_peak_min < hours_to_peak <= hours_to_peak_max:
+                strategy_actions = Config.GENERAL_STRATEGY_ACTIONS.get('pre_peak_preparation', {})
+                
                 strategy = {
-                    'strategy_type': 'predictive_optimization',
-                    'priority': 'high',
-                    'title': '即将进入高峰时段',
-                    'description': f'距离下一个用电高峰（{next_start}:00 - {next_end}:00）还有 {hours_to_peak} 小时，建议提前准备：',
-                    'expected_saving': 18.0,
-                    'actions': [
-                        '提前完成高能耗任务',
-                        '利用储能系统储备能量',
-                        '将空调温度调整到舒适范围的边界',
-                        '通知各部门做好节能准备'
-                    ],
+                    'strategy_type': Config.StrategyType.PREDICTIVE_OPTIMIZATION,
+                    'priority': Config.Priority.HIGH,
+                    'title': strategy_actions.get('title', '即将进入高峰时段'),
+                    'description': strategy_actions.get('description', '').format(
+                        start=next_start,
+                        end=next_end,
+                        hours=hours_to_peak
+                    ),
+                    'expected_saving': Config.EXPECTED_SAVINGS['predictive_optimization']['pre_peak_preparation'],
+                    'actions': strategy_actions.get('actions', []),
                     'parameters': {
                         'action': 'pre_peak_preparation',
                         'peak_start': next_start,
@@ -524,18 +515,20 @@ class EnergyStrategy:
             next_start, next_end = next_off_peak_hours[0]
             hours_to_off_peak = next_start - current_hour
             
-            if 0 < hours_to_off_peak <= 3:
+            if hours_to_off_peak_min < hours_to_off_peak <= hours_to_off_peak_max:
+                strategy_actions = Config.GENERAL_STRATEGY_ACTIONS.get('pre_off_peak_planning', {})
+                
                 strategy = {
-                    'strategy_type': 'predictive_optimization',
-                    'priority': 'medium',
-                    'title': '即将进入低谷时段',
-                    'description': f'距离下一个用电低谷（{next_start}:00 - {next_end}:00）还有 {hours_to_off_peak} 小时，可以规划：',
-                    'expected_saving': 10.0,
-                    'actions': [
-                        '延迟非紧急高能耗任务到低谷时段',
-                        '准备利用低谷电价进行储能',
-                        '安排设备维护任务'
-                    ],
+                    'strategy_type': Config.StrategyType.PREDICTIVE_OPTIMIZATION,
+                    'priority': Config.Priority.MEDIUM,
+                    'title': strategy_actions.get('title', '即将进入低谷时段'),
+                    'description': strategy_actions.get('description', '').format(
+                        start=next_start,
+                        end=next_end,
+                        hours=hours_to_off_peak
+                    ),
+                    'expected_saving': Config.EXPECTED_SAVINGS['predictive_optimization']['pre_off_peak_planning'],
+                    'actions': strategy_actions.get('actions', []),
                     'parameters': {
                         'action': 'pre_off_peak_planning',
                         'off_peak_start': next_start,

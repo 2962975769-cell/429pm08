@@ -1,0 +1,1834 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>智能能耗管理系统</title>
+    
+    <!-- CSS -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.0/font/bootstrap-icons.css" rel="stylesheet">
+    
+    <style>
+        :root {
+            --primary-green: #2ecc71;
+            --success-green: #27ae60;
+            --warning-orange: #f39c12;
+            --danger-red: #e74c3c;
+            --info-blue: #3498db;
+            --dark-bg: #2c3e50;
+            --light-bg: #ecf0f1;
+        }
+        
+        body {
+            font-family: 'Microsoft YaHei', sans-serif;
+            background-color: #f5f7fa;
+        }
+        
+        /* 侧边栏 */
+        .sidebar {
+            background: linear-gradient(180deg, #1a5f7a 0%, #0d3b4d 100%);
+            min-height: 100vh;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 250px;
+            z-index: 1000;
+            transition: all 0.3s ease;
+        }
+        
+        .sidebar-brand {
+            padding: 20px;
+            text-align: center;
+            border-bottom: 1px solid rgba(255,255,255,0.1);
+        }
+        
+        .sidebar-brand h3 {
+            color: #fff;
+            margin: 0;
+            font-size: 1.2rem;
+        }
+        
+        .sidebar-brand i {
+            color: var(--primary-green);
+            font-size: 2rem;
+            margin-bottom: 10px;
+        }
+        
+        .sidebar-menu {
+            padding: 20px 0;
+        }
+        
+        .sidebar-menu a {
+            display: flex;
+            align-items: center;
+            padding: 15px 25px;
+            color: rgba(255,255,255,0.7);
+            text-decoration: none;
+            transition: all 0.3s ease;
+            border-left: 3px solid transparent;
+        }
+        
+        .sidebar-menu a:hover,
+        .sidebar-menu a.active {
+            color: #fff;
+            background: rgba(255,255,255,0.1);
+            border-left-color: var(--primary-green);
+        }
+        
+        .sidebar-menu a i {
+            margin-right: 15px;
+            font-size: 1.2rem;
+        }
+        
+        /* 主内容区 */
+        .main-content {
+            margin-left: 250px;
+            padding: 20px;
+        }
+        
+        /* 导航栏 */
+        .top-nav {
+            background: #fff;
+            border-radius: 10px;
+            padding: 15px 20px;
+            margin-bottom: 20px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.05);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        
+        .top-nav h4 {
+            margin: 0;
+            color: var(--dark-bg);
+        }
+        
+        .top-nav .status-badge {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        
+        .status-badge .dot {
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            background: var(--primary-green);
+            animation: pulse 2s infinite;
+        }
+        
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.5; }
+        }
+        
+        /* 统计卡片 */
+        .stat-card {
+            background: #fff;
+            border-radius: 15px;
+            padding: 25px;
+            margin-bottom: 20px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.05);
+            transition: transform 0.3s ease, box-shadow 0.3s ease;
+        }
+        
+        .stat-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 8px 25px rgba(0,0,0,0.1);
+        }
+        
+        .stat-card .icon-box {
+            width: 60px;
+            height: 60px;
+            border-radius: 15px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.8rem;
+            margin-bottom: 15px;
+        }
+        
+        .stat-card.green .icon-box {
+            background: linear-gradient(135deg, #2ecc71 0%, #27ae60 100%);
+            color: #fff;
+        }
+        
+        .stat-card.blue .icon-box {
+            background: linear-gradient(135deg, #3498db 0%, #2980b9 100%);
+            color: #fff;
+        }
+        
+        .stat-card.orange .icon-box {
+            background: linear-gradient(135deg, #f39c12 0%, #e67e22 100%);
+            color: #fff;
+        }
+        
+        .stat-card.red .icon-box {
+            background: linear-gradient(135deg, #e74c3c 0%, #c0392b 100%);
+            color: #fff;
+        }
+        
+        .stat-card h5 {
+            color: #7f8c8d;
+            font-size: 0.9rem;
+            margin-bottom: 5px;
+        }
+        
+        .stat-card .value {
+            font-size: 2rem;
+            font-weight: bold;
+            color: var(--dark-bg);
+        }
+        
+        .stat-card .trend {
+            font-size: 0.85rem;
+            margin-top: 5px;
+        }
+        
+        .trend.up {
+            color: var(--danger-red);
+        }
+        
+        .trend.down {
+            color: var(--success-green);
+        }
+        
+        /* 图表容器 */
+        .chart-container {
+            background: #fff;
+            border-radius: 15px;
+            padding: 25px;
+            margin-bottom: 20px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.05);
+        }
+        
+        .chart-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+        }
+        
+        .chart-header h5 {
+            margin: 0;
+            color: var(--dark-bg);
+            font-weight: 600;
+        }
+        
+        .chart-actions {
+            display: flex;
+            gap: 10px;
+        }
+        
+        .btn-time {
+            padding: 5px 15px;
+            border: none;
+            border-radius: 20px;
+            background: var(--light-bg);
+            color: #7f8c8d;
+            font-size: 0.85rem;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+        
+        .btn-time:hover,
+        .btn-time.active {
+            background: var(--primary-green);
+            color: #fff;
+        }
+        
+        /* 设备卡片 */
+        .device-card {
+            background: #fff;
+            border-radius: 15px;
+            padding: 20px;
+            margin-bottom: 15px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.05);
+            transition: all 0.3s ease;
+        }
+        
+        .device-card:hover {
+            box-shadow: 0 5px 20px rgba(0,0,0,0.1);
+        }
+        
+        .device-card .device-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 15px;
+        }
+        
+        .device-card .device-info {
+            display: flex;
+            align-items: center;
+            gap: 15px;
+        }
+        
+        .device-card .device-icon {
+            width: 50px;
+            height: 50px;
+            border-radius: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.5rem;
+        }
+        
+        .device-icon.hvac {
+            background: rgba(52, 152, 219, 0.1);
+            color: var(--info-blue);
+        }
+        
+        .device-icon.lighting {
+            background: rgba(243, 156, 18, 0.1);
+            color: var(--warning-orange);
+        }
+        
+        .device-icon.server {
+            background: rgba(46, 204, 113, 0.1);
+            color: var(--success-green);
+        }
+        
+        .device-icon.pump {
+            background: rgba(155, 89, 182, 0.1);
+            color: #9b59b6;
+        }
+        
+        .device-card h6 {
+            margin: 0;
+            color: var(--dark-bg);
+            font-weight: 600;
+        }
+        
+        .device-card .location {
+            font-size: 0.8rem;
+            color: #7f8c8d;
+        }
+        
+        .status-badge-device {
+            padding: 5px 12px;
+            border-radius: 20px;
+            font-size: 0.75rem;
+            font-weight: 500;
+        }
+        
+        .status-badge-device.active {
+            background: rgba(46, 204, 113, 0.1);
+            color: var(--success-green);
+        }
+        
+        .status-badge-device.inactive {
+            background: rgba(231, 76, 60, 0.1);
+            color: var(--danger-red);
+        }
+        
+        .device-card .power-info {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        
+        .power-info .power-value {
+            font-size: 1.5rem;
+            font-weight: bold;
+            color: var(--dark-bg);
+        }
+        
+        .power-info .power-unit {
+            font-size: 0.8rem;
+            color: #7f8c8d;
+        }
+        
+        /* 报警卡片 */
+        .alert-card {
+            background: #fff;
+            border-radius: 15px;
+            padding: 20px;
+            margin-bottom: 15px;
+            border-left: 4px solid;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.05);
+        }
+        
+        .alert-card.critical {
+            border-left-color: var(--danger-red);
+            background: linear-gradient(90deg, rgba(231, 76, 60, 0.05) 0%, #fff 100%);
+        }
+        
+        .alert-card.warning {
+            border-left-color: var(--warning-orange);
+            background: linear-gradient(90deg, rgba(243, 156, 18, 0.05) 0%, #fff 100%);
+        }
+        
+        .alert-card.info {
+            border-left-color: var(--info-blue);
+            background: linear-gradient(90deg, rgba(52, 152, 219, 0.05) 0%, #fff 100%);
+        }
+        
+        .alert-card .alert-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            margin-bottom: 10px;
+        }
+        
+        .alert-card .alert-title {
+            font-weight: 600;
+            color: var(--dark-bg);
+            margin-bottom: 5px;
+        }
+        
+        .alert-card .alert-message {
+            font-size: 0.9rem;
+            color: #7f8c8d;
+            margin-bottom: 10px;
+        }
+        
+        .alert-card .alert-time {
+            font-size: 0.8rem;
+            color: #95a5a6;
+        }
+        
+        .alert-card .alert-actions {
+            display: flex;
+            gap: 10px;
+            margin-top: 10px;
+        }
+        
+        .btn-acknowledge {
+            padding: 5px 15px;
+            border: none;
+            border-radius: 20px;
+            background: var(--primary-green);
+            color: #fff;
+            font-size: 0.8rem;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+        
+        .btn-acknowledge:hover {
+            background: var(--success-green);
+        }
+        
+        /* 策略卡片 */
+        .strategy-card {
+            background: #fff;
+            border-radius: 15px;
+            padding: 20px;
+            margin-bottom: 15px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.05);
+        }
+        
+        .strategy-card .priority-badge {
+            display: inline-block;
+            padding: 3px 10px;
+            border-radius: 15px;
+            font-size: 0.7rem;
+            font-weight: 600;
+            margin-bottom: 10px;
+        }
+        
+        .priority-badge.high {
+            background: rgba(231, 76, 60, 0.1);
+            color: var(--danger-red);
+        }
+        
+        .priority-badge.medium {
+            background: rgba(243, 156, 18, 0.1);
+            color: var(--warning-orange);
+        }
+        
+        .priority-badge.low {
+            background: rgba(46, 204, 113, 0.1);
+            color: var(--success-green);
+        }
+        
+        .strategy-card h6 {
+            margin: 0 0 10px 0;
+            color: var(--dark-bg);
+            font-weight: 600;
+        }
+        
+        .strategy-card p {
+            font-size: 0.9rem;
+            color: #7f8c8d;
+            margin-bottom: 15px;
+        }
+        
+        .strategy-card .saving-estimate {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 10px 15px;
+            background: rgba(46, 204, 113, 0.1);
+            border-radius: 10px;
+        }
+        
+        .saving-estimate i {
+            color: var(--success-green);
+            font-size: 1.2rem;
+        }
+        
+        .saving-estimate .saving-text {
+            font-size: 0.85rem;
+            color: var(--success-green);
+        }
+        
+        .saving-estimate .saving-value {
+            font-weight: bold;
+            font-size: 1rem;
+        }
+        
+        /* 预测比较 */
+        .prediction-compare {
+            display: flex;
+            gap: 20px;
+            margin-bottom: 20px;
+        }
+        
+        .prediction-model {
+            flex: 1;
+            background: var(--light-bg);
+            border-radius: 10px;
+            padding: 15px;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            border: 2px solid transparent;
+        }
+        
+        .prediction-model:hover,
+        .prediction-model.active {
+            border-color: var(--primary-green);
+            background: #fff;
+        }
+        
+        .prediction-model h6 {
+            margin: 0 0 5px 0;
+            color: var(--dark-bg);
+        }
+        
+        .prediction-model p {
+            margin: 0;
+            font-size: 0.8rem;
+            color: #7f8c8d;
+        }
+        
+        /* 控制按钮 */
+        .device-control {
+            display: flex;
+            gap: 10px;
+            margin-top: 15px;
+        }
+        
+        .btn-control {
+            flex: 1;
+            padding: 8px 15px;
+            border: none;
+            border-radius: 8px;
+            font-size: 0.85rem;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+        
+        .btn-control.primary {
+            background: var(--primary-green);
+            color: #fff;
+        }
+        
+        .btn-control.primary:hover {
+            background: var(--success-green);
+        }
+        
+        .btn-control.secondary {
+            background: var(--light-bg);
+            color: var(--dark-bg);
+        }
+        
+        .btn-control.secondary:hover {
+            background: #d5d8dc;
+        }
+        
+        .btn-control.danger {
+            background: var(--danger-red);
+            color: #fff;
+        }
+        
+        .btn-control.danger:hover {
+            background: #c0392b;
+        }
+        
+        /* Tab 导航 */
+        .tab-nav {
+            display: flex;
+            gap: 5px;
+            margin-bottom: 20px;
+            background: var(--light-bg);
+            padding: 5px;
+            border-radius: 10px;
+        }
+        
+        .tab-nav .tab-item {
+            flex: 1;
+            padding: 10px 20px;
+            border: none;
+            background: transparent;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            color: #7f8c8d;
+            font-weight: 500;
+        }
+        
+        .tab-nav .tab-item:hover {
+            background: rgba(255,255,255,0.5);
+        }
+        
+        .tab-nav .tab-item.active {
+            background: #fff;
+            color: var(--dark-bg);
+            box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+        }
+        
+        .tab-content {
+            display: none;
+        }
+        
+        .tab-content.active {
+            display: block;
+        }
+        
+        /* 加载动画 */
+        .loading {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 40px;
+        }
+        
+        .spinner {
+            width: 40px;
+            height: 40px;
+            border: 4px solid var(--light-bg);
+            border-top-color: var(--primary-green);
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+        }
+        
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+        
+        /* 响应式 */
+        @media (max-width: 768px) {
+            .sidebar {
+                transform: translateX(-100%);
+            }
+            
+            .sidebar.active {
+                transform: translateX(0);
+            }
+            
+            .main-content {
+                margin-left: 0;
+            }
+            
+            .prediction-compare {
+                flex-direction: column;
+            }
+        }
+    </style>
+</head>
+<body>
+    <!-- 侧边栏 -->
+    <div class="sidebar">
+        <div class="sidebar-brand">
+            <i class="bi bi-lightning-charge-fill"></i>
+            <h3>智能能耗管理系统</h3>
+        </div>
+        <div class="sidebar-menu">
+            <a href="#" class="active" data-tab="dashboard">
+                <i class="bi bi-speedometer2"></i>
+                <span>仪表盘</span>
+            </a>
+            <a href="#" data-tab="devices">
+                <i class="bi bi-cpu"></i>
+                <span>设备管理</span>
+            </a>
+            <a href="#" data-tab="prediction">
+                <i class="bi bi-graph-up"></i>
+                <span>能耗预测</span>
+            </a>
+            <a href="#" data-tab="alerts">
+                <i class="bi bi-bell"></i>
+                <span>报警中心</span>
+            </a>
+            <a href="#" data-tab="strategies">
+                <i class="bi bi-lightbulb"></i>
+                <span>节能策略</span>
+            </a>
+            <a href="#" data-tab="optimization">
+                <i class="bi bi-gear"></i>
+                <span>优化控制</span>
+            </a>
+        </div>
+    </div>
+    
+    <!-- 主内容区 -->
+    <div class="main-content">
+        <!-- 顶部导航 -->
+        <div class="top-nav">
+            <h4 id="current-page-title">仪表盘</h4>
+            <div class="status-badge">
+                <span class="dot"></span>
+                <span id="system-status">系统运行正常</span>
+                <span id="current-time" style="color: #7f8c8d; margin-left: 20px;"></span>
+            </div>
+        </div>
+        
+        <!-- 仪表盘 Tab -->
+        <div id="tab-dashboard" class="tab-content active">
+            <!-- 统计卡片 -->
+            <div class="row">
+                <div class="col-md-3">
+                    <div class="stat-card green">
+                        <div class="icon-box">
+                            <i class="bi bi-lightning-charge"></i>
+                        </div>
+                        <h5>当前总能耗</h5>
+                        <div class="value" id="current-power">0</div>
+                        <div class="trend down">
+                            <i class="bi bi-arrow-down"></i>
+                            <span id="power-trend">-2.3%</span>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-3">
+                    <div class="stat-card blue">
+                        <div class="icon-box">
+                            <i class="bi bi-cpu"></i>
+                        </div>
+                        <h5>活跃设备</h5>
+                        <div class="value" id="active-devices">0</div>
+                        <div class="trend up">
+                            <i class="bi bi-arrow-up"></i>
+                            <span>运行中</span>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-3">
+                    <div class="stat-card orange">
+                        <div class="icon-box">
+                            <i class="bi bi-bell"></i>
+                        </div>
+                        <h5>活跃报警</h5>
+                        <div class="value" id="active-alerts">0</div>
+                        <div class="trend down">
+                            <i class="bi bi-arrow-down"></i>
+                            <span>需关注</span>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-3">
+                    <div class="stat-card red">
+                        <div class="icon-box">
+                            <i class="bi bi-percent"></i>
+                        </div>
+                        <h5>节能率</h5>
+                        <div class="value" id="saving-rate">0%</div>
+                        <div class="trend down">
+                            <i class="bi bi-arrow-down"></i>
+                            <span>优化中</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- 图表区域 -->
+            <div class="row">
+                <div class="col-md-8">
+                    <div class="chart-container">
+                        <div class="chart-header">
+                            <h5><i class="bi bi-graph-up"></i> 实时能耗监控</h5>
+                            <div class="chart-actions">
+                                <button class="btn-time active" data-period="1h">1小时</button>
+                                <button class="btn-time" data-period="6h">6小时</button>
+                                <button class="btn-time" data-period="24h">24小时</button>
+                                <button class="btn-time" data-period="7d">7天</button>
+                            </div>
+                        </div>
+                        <canvas id="energyChart" height="250"></canvas>
+                    </div>
+                </div>
+                <div class="col-md-4">
+                    <div class="chart-container">
+                        <div class="chart-header">
+                            <h5><i class="bi bi-pie-chart"></i> 设备能耗分布</h5>
+                        </div>
+                        <canvas id="deviceChart" height="250"></canvas>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- 最新报警和策略 -->
+            <div class="row">
+                <div class="col-md-6">
+                    <div class="chart-container">
+                        <div class="chart-header">
+                            <h5><i class="bi bi-bell"></i> 最新报警</h5>
+                            <a href="#" style="text-decoration: none; color: var(--primary-green);" data-tab="alerts">查看全部</a>
+                        </div>
+                        <div id="latest-alerts">
+                            <div class="loading">
+                                <div class="spinner"></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-6">
+                    <div class="chart-container">
+                        <div class="chart-header">
+                            <h5><i class="bi bi-lightbulb"></i> 推荐节能策略</h5>
+                            <a href="#" style="text-decoration: none; color: var(--primary-green);" data-tab="strategies">查看全部</a>
+                        </div>
+                        <div id="latest-strategies">
+                            <div class="loading">
+                                <div class="spinner"></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <!-- 设备管理 Tab -->
+        <div id="tab-devices" class="tab-content">
+            <div class="chart-container">
+                <div class="chart-header">
+                    <h5><i class="bi bi-cpu"></i> 设备列表</h5>
+                    <div class="chart-actions">
+                        <button class="btn-time" id="btn-refresh-devices">
+                            <i class="bi bi-arrow-clockwise"></i> 刷新
+                        </button>
+                    </div>
+                </div>
+                <div id="devices-list">
+                    <div class="loading">
+                        <div class="spinner"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <!-- 能耗预测 Tab -->
+        <div id="tab-prediction" class="tab-content">
+            <div class="chart-container">
+                <div class="chart-header">
+                    <h5><i class="bi bi-graph-up"></i> 能耗趋势预测</h5>
+                </div>
+                
+                <div class="prediction-compare">
+                    <div class="prediction-model active" data-model="prophet">
+                        <h6>Prophet 模型</h6>
+                        <p>时间序列分析，适合季节性趋势</p>
+                    </div>
+                    <div class="prediction-model" data-model="lstm">
+                        <h6>LSTM 模型</h6>
+                        <p>深度学习，适合复杂模式</p>
+                    </div>
+                </div>
+                
+                <div class="chart-actions" style="margin-bottom: 20px;">
+                    <button class="btn-time active" data-predict-hours="24">预测24小时</button>
+                    <button class="btn-time" data-predict-hours="48">预测48小时</button>
+                    <button class="btn-time" data-predict-hours="168">预测7天</button>
+                </div>
+                
+                <canvas id="predictionChart" height="300"></canvas>
+            </div>
+        </div>
+        
+        <!-- 报警中心 Tab -->
+        <div id="tab-alerts" class="tab-content">
+            <div class="chart-container">
+                <div class="chart-header">
+                    <h5><i class="bi bi-bell"></i> 报警中心</h5>
+                    <div class="chart-actions">
+                        <button class="btn-time active" data-alert-filter="active">活跃报警</button>
+                        <button class="btn-time" data-alert-filter="all">全部报警</button>
+                    </div>
+                </div>
+                <div id="alerts-list">
+                    <div class="loading">
+                        <div class="spinner"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <!-- 节能策略 Tab -->
+        <div id="tab-strategies" class="tab-content">
+            <div class="chart-container">
+                <div class="chart-header">
+                    <h5><i class="bi bi-lightbulb"></i> 节能策略推荐</h5>
+                    <div class="chart-actions">
+                        <button class="btn-time" id="btn-generate-strategies">
+                            <i class="bi bi-magic"></i> 生成策略
+                        </button>
+                    </div>
+                </div>
+                <div id="strategies-list">
+                    <div class="loading">
+                        <div class="spinner"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <!-- 优化控制 Tab -->
+        <div id="tab-optimization" class="tab-content">
+            <div class="row">
+                <div class="col-md-6">
+                    <div class="chart-container">
+                        <div class="chart-header">
+                            <h5><i class="bi bi-gear"></i> 优化建议</h5>
+                            <button class="btn-time" id="btn-run-optimization">
+                                <i class="bi bi-play"></i> 执行优化
+                            </button>
+                        </div>
+                        <div id="optimization-list">
+                            <div class="loading">
+                                <div class="spinner"></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-6">
+                    <div class="chart-container">
+                        <div class="chart-header">
+                            <h5><i class="bi bi-info-circle"></i> 系统状态</h5>
+                        </div>
+                        <div id="system-status-detail">
+                            <div class="loading">
+                                <div class="spinner"></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <!-- JavaScript -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    
+    <script>
+        // 全局变量
+        let energyChart, deviceChart, predictionChart;
+        let currentModel = 'prophet';
+        let currentPeriod = '1h';
+        let currentPredictHours = 24;
+        
+        // API 基础 URL
+        const API_BASE = '';
+        
+        // 页面加载完成后初始化
+        document.addEventListener('DOMContentLoaded', function() {
+            updateCurrentTime();
+            setInterval(updateCurrentTime, 1000);
+            
+            // 初始化图表
+            initCharts();
+            
+            // 加载初始数据
+            loadDashboardData();
+            loadDevices();
+            loadAlerts();
+            loadStrategies();
+            loadSystemStatus();
+            
+            // 绑定事件
+            bindEvents();
+            
+            // 定时刷新数据
+            setInterval(refreshData, 60000);
+        });
+        
+        // 更新当前时间
+        function updateCurrentTime() {
+            const now = new Date();
+            document.getElementById('current-time').textContent = now.toLocaleString('zh-CN');
+        }
+        
+        // 初始化图表
+        function initCharts() {
+            // 能耗趋势图
+            const energyCtx = document.getElementById('energyChart').getContext('2d');
+            energyChart = new Chart(energyCtx, {
+                type: 'line',
+                data: {
+                    labels: [],
+                    datasets: [{
+                        label: '能耗 (kW)',
+                        data: [],
+                        borderColor: '#2ecc71',
+                        backgroundColor: 'rgba(46, 204, 113, 0.1)',
+                        fill: true,
+                        tension: 0.4,
+                        pointRadius: 2,
+                        pointHoverRadius: 5
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            display: false
+                        }
+                    },
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            grid: {
+                                color: 'rgba(0,0,0,0.05)'
+                            }
+                        },
+                        x: {
+                            grid: {
+                                display: false
+                            }
+                        }
+                    }
+                }
+            });
+            
+            // 设备饼图
+            const deviceCtx = document.getElementById('deviceChart').getContext('2d');
+            deviceChart = new Chart(deviceCtx, {
+                type: 'doughnut',
+                data: {
+                    labels: ['空调系统', '照明系统', '服务器', '水泵系统'],
+                    datasets: [{
+                        data: [40, 25, 25, 10],
+                        backgroundColor: [
+                            '#3498db',
+                            '#f39c12',
+                            '#2ecc71',
+                            '#9b59b6'
+                        ],
+                        borderWidth: 0
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            position: 'bottom'
+                        }
+                    },
+                    cutout: '60%'
+                }
+            });
+            
+            // 预测图表
+            const predictionCtx = document.getElementById('predictionChart').getContext('2d');
+            predictionChart = new Chart(predictionCtx, {
+                type: 'line',
+                data: {
+                    labels: [],
+                    datasets: [{
+                        label: '预测能耗 (kW)',
+                        data: [],
+                        borderColor: '#3498db',
+                        backgroundColor: 'rgba(52, 152, 219, 0.1)',
+                        fill: true,
+                        tension: 0.4
+                    }, {
+                        label: '上限',
+                        data: [],
+                        borderColor: 'rgba(231, 76, 60, 0.3)',
+                        borderDash: [5, 5],
+                        fill: false,
+                        pointRadius: 0
+                    }, {
+                        label: '下限',
+                        data: [],
+                        borderColor: 'rgba(46, 204, 113, 0.3)',
+                        borderDash: [5, 5],
+                        fill: false,
+                        pointRadius: 0
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            position: 'top'
+                        }
+                    },
+                    scales: {
+                        y: {
+                            beginAtZero: true
+                        }
+                    }
+                }
+            });
+        }
+        
+        // 绑定事件
+        function bindEvents() {
+            // 侧边栏导航
+            document.querySelectorAll('.sidebar-menu a').forEach(link => {
+                link.addEventListener('click', function(e) {
+                    e.preventDefault();
+                    
+                    // 更新活跃状态
+                    document.querySelectorAll('.sidebar-menu a').forEach(l => l.classList.remove('active'));
+                    this.classList.add('active');
+                    
+                    // 切换 Tab
+                    const tabName = this.dataset.tab;
+                    switchTab(tabName);
+                    
+                    // 更新标题
+                    const titles = {
+                        'dashboard': '仪表盘',
+                        'devices': '设备管理',
+                        'prediction': '能耗预测',
+                        'alerts': '报警中心',
+                        'strategies': '节能策略',
+                        'optimization': '优化控制'
+                    };
+                    document.getElementById('current-page-title').textContent = titles[tabName] || '仪表盘';
+                });
+            });
+            
+            // 时间范围按钮
+            document.querySelectorAll('.btn-time[data-period]').forEach(btn => {
+                btn.addEventListener('click', function() {
+                    document.querySelectorAll('.btn-time[data-period]').forEach(b => b.classList.remove('active'));
+                    this.classList.add('active');
+                    currentPeriod = this.dataset.period;
+                    loadEnergyHistory();
+                });
+            });
+            
+            // 预测小时数按钮
+            document.querySelectorAll('.btn-time[data-predict-hours]').forEach(btn => {
+                btn.addEventListener('click', function() {
+                    document.querySelectorAll('.btn-time[data-predict-hours]').forEach(b => b.classList.remove('active'));
+                    this.classList.add('active');
+                    currentPredictHours = parseInt(this.dataset.predictHours);
+                    loadPrediction();
+                });
+            });
+            
+            // 报警过滤按钮
+            document.querySelectorAll('.btn-time[data-alert-filter]').forEach(btn => {
+                btn.addEventListener('click', function() {
+                    document.querySelectorAll('.btn-time[data-alert-filter]').forEach(b => b.classList.remove('active'));
+                    this.classList.add('active');
+                    loadAlerts(this.dataset.alertFilter === 'active');
+                });
+            });
+            
+            // 预测模型选择
+            document.querySelectorAll('.prediction-model').forEach(model => {
+                model.addEventListener('click', function() {
+                    document.querySelectorAll('.prediction-model').forEach(m => m.classList.remove('active'));
+                    this.classList.add('active');
+                    currentModel = this.dataset.model;
+                    loadPrediction();
+                });
+            });
+            
+            // 刷新设备
+            document.getElementById('btn-refresh-devices').addEventListener('click', loadDevices);
+            
+            // 生成策略
+            document.getElementById('btn-generate-strategies').addEventListener('click', loadStrategies);
+            
+            // 执行优化
+            document.getElementById('btn-run-optimization').addEventListener('click', runOptimization);
+        }
+        
+        // 切换 Tab
+        function switchTab(tabName) {
+            document.querySelectorAll('.tab-content').forEach(content => {
+                content.classList.remove('active');
+            });
+            document.getElementById(`tab-${tabName}`).classList.add('active');
+        }
+        
+        // 加载仪表盘数据
+        function loadDashboardData() {
+            // 加载系统状态
+            fetch(`${API_BASE}/api/system/status`)
+                .then(response => response.json())
+                .then(data => {
+                    if (data.status === 'success') {
+                        const status = data.system_status;
+                        document.getElementById('current-power').textContent = status.current_energy.toFixed(1) + ' kW';
+                        document.getElementById('active-devices').textContent = status.active_devices + '/' + status.total_devices;
+                        document.getElementById('active-alerts').textContent = status.active_alerts;
+                        document.getElementById('saving-rate').textContent = '12.5%';
+                    }
+                })
+                .catch(err => console.error('加载系统状态失败:', err));
+            
+            // 加载能耗历史
+            loadEnergyHistory();
+            
+            // 加载最新报警
+            loadLatestAlerts();
+            
+            // 加载最新策略
+            loadLatestStrategies();
+        }
+        
+        // 加载能耗历史
+        function loadEnergyHistory() {
+            const hoursMap = {
+                '1h': 1,
+                '6h': 6,
+                '24h': 24,
+                '7d': 168
+            };
+            const hours = hoursMap[currentPeriod] || 24;
+            
+            fetch(`${API_BASE}/api/energy/history?hours=${hours}`)
+                .then(response => response.json())
+                .then(data => {
+                    if (data.status === 'success' && data.data && data.data.length > 0) {
+                        const labels = data.data.map(d => {
+                            const date = new Date(d.timestamp);
+                            return date.toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' });
+                        });
+                        const values = data.data.map(d => d.power || 0);
+                        
+                        energyChart.data.labels = labels;
+                        energyChart.data.datasets[0].data = values;
+                        energyChart.update();
+                    }
+                })
+                .catch(err => console.error('加载能耗历史失败:', err));
+        }
+        
+        // 加载设备列表
+        function loadDevices() {
+            const container = document.getElementById('devices-list');
+            
+            fetch(`${API_BASE}/api/devices`)
+                .then(response => response.json())
+                .then(data => {
+                    if (data.status === 'success') {
+                        let html = '';
+                        data.devices.forEach(device => {
+                            const iconClass = getDeviceIconClass(device.type);
+                            const statusClass = device.status === 'active' ? 'active' : 'inactive';
+                            const statusText = device.status === 'active' ? '运行中' : '已关闭';
+                            
+                            html += `
+                                <div class="device-card">
+                                    <div class="device-header">
+                                        <div class="device-info">
+                                            <div class="device-icon ${iconClass}">
+                                                <i class="${getDeviceIcon(device.type)}"></i>
+                                            </div>
+                                            <div>
+                                                <h6>${device.name}</h6>
+                                                <div class="location"><i class="bi bi-geo-alt"></i> ${device.location}</div>
+                                            </div>
+                                        </div>
+                                        <span class="status-badge-device ${statusClass}">${statusText}</span>
+                                    </div>
+                                    <div class="power-info">
+                                        <div>
+                                            <span class="power-value">${device.base_power}</span>
+                                            <span class="power-unit">kW (额定功率)</span>
+                                        </div>
+                                    </div>
+                                    <div class="device-control">
+                                        <button class="btn-control primary" onclick="controlDevice('${device.id}', 'enable_eco_mode')">
+                                            <i class="bi bi-leaf"></i> 节能模式
+                                        </button>
+                                        ${device.status === 'active' ? 
+                                            `<button class="btn-control danger" onclick="controlDevice('${device.id}', 'turn_off')">
+                                                <i class="bi bi-power"></i> 关闭
+                                            </button>` :
+                                            `<button class="btn-control primary" onclick="controlDevice('${device.id}', 'turn_on')">
+                                                <i class="bi bi-power"></i> 开启
+                                            </button>`
+                                        }
+                                    </div>
+                                </div>
+                            `;
+                        });
+                        container.innerHTML = html;
+                    }
+                })
+                .catch(err => {
+                    console.error('加载设备列表失败:', err);
+                    container.innerHTML = '<div class="alert alert-warning">加载设备列表失败</div>';
+                });
+        }
+        
+        // 加载预测数据
+        function loadPrediction() {
+            const endpoint = currentModel === 'prophet' ? 
+                `${API_BASE}/api/prediction/prophet?hours=${currentPredictHours}` :
+                `${API_BASE}/api/prediction/lstm?hours=${currentPredictHours}`;
+            
+            fetch(endpoint)
+                .then(response => response.json())
+                .then(data => {
+                    if (data.status === 'success' && data.predictions) {
+                        const labels = data.predictions.map(p => {
+                            const date = new Date(p.timestamp);
+                            return date.toLocaleString('zh-CN', { month: 'numeric', day: 'numeric', hour: '2-digit' });
+                        });
+                        const values = data.predictions.map(p => p.predicted_value);
+                        const upperBounds = data.predictions.map(p => p.upper_bound);
+                        const lowerBounds = data.predictions.map(p => p.lower_bound);
+                        
+                        predictionChart.data.labels = labels;
+                        predictionChart.data.datasets[0].data = values;
+                        predictionChart.data.datasets[1].data = upperBounds;
+                        predictionChart.data.datasets[2].data = lowerBounds;
+                        predictionChart.update();
+                    }
+                })
+                .catch(err => {
+                    console.error('加载预测数据失败:', err);
+                    // 使用模拟数据
+                    generateMockPrediction();
+                });
+        }
+        
+        // 生成模拟预测数据
+        function generateMockPrediction() {
+            const labels = [];
+            const values = [];
+            const upperBounds = [];
+            const lowerBounds = [];
+            
+            const now = new Date();
+            let baseValue = 800;
+            
+            for (let i = 0; i < currentPredictHours; i++) {
+                const time = new Date(now.getTime() + i * 3600000);
+                const hour = time.getHours();
+                
+                // 模拟日间能耗高，夜间能耗低
+                let factor = 1;
+                if (hour >= 8 && hour < 18) {
+                    factor = 1.2 + Math.sin((hour - 8) * Math.PI / 10) * 0.3;
+                } else {
+                    factor = 0.6 + Math.sin(hour * Math.PI / 12) * 0.1;
+                }
+                
+                const value = baseValue * factor + (Math.random() - 0.5) * 50;
+                const variance = value * 0.1;
+                
+                labels.push(time.toLocaleString('zh-CN', { month: 'numeric', day: 'numeric', hour: '2-digit' }));
+                values.push(value);
+                upperBounds.push(value + variance);
+                lowerBounds.push(value - variance);
+            }
+            
+            predictionChart.data.labels = labels;
+            predictionChart.data.datasets[0].data = values;
+            predictionChart.data.datasets[1].data = upperBounds;
+            predictionChart.data.datasets[2].data = lowerBounds;
+            predictionChart.update();
+        }
+        
+        // 加载报警列表
+        function loadAlerts(activeOnly = true) {
+            const container = document.getElementById('alerts-list');
+            
+            fetch(`${API_BASE}/api/alerts?active=${activeOnly}`)
+                .then(response => response.json())
+                .then(data => {
+                    if (data.status === 'success') {
+                        renderAlerts(container, data.alerts);
+                    }
+                })
+                .catch(err => {
+                    console.error('加载报警失败:', err);
+                    generateMockAlerts(container);
+                });
+        }
+        
+        // 加载最新报警
+        function loadLatestAlerts() {
+            const container = document.getElementById('latest-alerts');
+            
+            fetch(`${API_BASE}/api/alerts?active=true`)
+                .then(response => response.json())
+                .then(data => {
+                    if (data.status === 'success') {
+                        const alerts = data.alerts.slice(0, 3);
+                        renderAlerts(container, alerts, true);
+                    }
+                })
+                .catch(err => {
+                    console.error('加载最新报警失败:', err);
+                    generateMockAlerts(container, true);
+                });
+        }
+        
+        // 渲染报警
+        function renderAlerts(container, alerts, isLatest = false) {
+            if (alerts.length === 0) {
+                container.innerHTML = `
+                    <div class="alert alert-success" style="text-align: center; padding: 30px;">
+                        <i class="bi bi-check-circle" style="font-size: 2rem; color: #2ecc71;"></i>
+                        <p style="margin-top: 10px;">暂无报警</p>
+                    </div>
+                `;
+                return;
+            }
+            
+            let html = '';
+            alerts.forEach(alert => {
+                const severityClass = alert.severity || 'warning';
+                const time = new Date(alert.timestamp).toLocaleString('zh-CN');
+                
+                html += `
+                    <div class="alert-card ${severityClass}">
+                        <div class="alert-header">
+                            <div>
+                                <div class="alert-title">${alert.message || '系统报警'}</div>
+                                <div class="alert-message">设备: ${alert.device_name || alert.device_id || '未知'}</div>
+                            </div>
+                            <span class="badge bg-${severityClass === 'critical' ? 'danger' : severityClass === 'warning' ? 'warning' : 'info'}">
+                                ${severityClass === 'critical' ? '严重' : severityClass === 'warning' ? '警告' : '信息'}
+                            </span>
+                        </div>
+                        <div class="alert-time">
+                            <i class="bi bi-clock"></i> ${time}
+                        </div>
+                        ${!isLatest ? `
+                        <div class="alert-actions">
+                            <button class="btn-acknowledge" onclick="acknowledgeAlert('${alert.id}')">
+                                <i class="bi bi-check"></i> 确认
+                            </button>
+                        </div>
+                        ` : ''}
+                    </div>
+                `;
+            });
+            container.innerHTML = html;
+        }
+        
+        // 生成模拟报警
+        function generateMockAlerts(container, isLatest = false) {
+            const mockAlerts = [
+                {
+                    id: 'alert_001',
+                    severity: 'critical',
+                    message: '中央空调系统能耗严重超标',
+                    device_name: '中央空调系统',
+                    device_id: 'hvac_001',
+                    timestamp: new Date().toISOString(),
+                    actual_value: 1200,
+                    threshold_value: 800
+                },
+                {
+                    id: 'alert_002',
+                    severity: 'warning',
+                    message: '办公区照明能耗超过预警阈值',
+                    device_name: '办公区照明',
+                    device_id: 'lighting_001',
+                    timestamp: new Date(Date.now() - 3600000).toISOString(),
+                    actual_value: 200,
+                    threshold_value: 150
+                }
+            ];
+            
+            renderAlerts(container, isLatest ? mockAlerts.slice(0, 2) : mockAlerts, isLatest);
+        }
+        
+        // 加载策略列表
+        function loadStrategies() {
+            const container = document.getElementById('strategies-list');
+            
+            fetch(`${API_BASE}/api/strategies`)
+                .then(response => response.json())
+                .then(data => {
+                    if (data.status === 'success') {
+                        renderStrategies(container, data.strategies);
+                    }
+                })
+                .catch(err => {
+                    console.error('加载策略失败:', err);
+                    generateMockStrategies(container);
+                });
+        }
+        
+        // 加载最新策略
+        function loadLatestStrategies() {
+            const container = document.getElementById('latest-strategies');
+            
+            fetch(`${API_BASE}/api/strategies`)
+                .then(response => response.json())
+                .then(data => {
+                    if (data.status === 'success') {
+                        const strategies = data.strategies.slice(0, 2);
+                        renderStrategies(container, strategies, true);
+                    }
+                })
+                .catch(err => {
+                    console.error('加载最新策略失败:', err);
+                    generateMockStrategies(container, true);
+                });
+        }
+        
+        // 渲染策略
+        function renderStrategies(container, strategies, isLatest = false) {
+            if (!strategies || strategies.length === 0) {
+                container.innerHTML = `
+                    <div class="alert alert-info" style="text-align: center; padding: 30px;">
+                        <i class="bi bi-lightbulb" style="font-size: 2rem; color: #3498db;"></i>
+                        <p style="margin-top: 10px;">正在生成节能策略...</p>
+                    </div>
+                `;
+                return;
+            }
+            
+            let html = '';
+            strategies.forEach(strategy => {
+                const priority = strategy.priority || 'medium';
+                
+                html += `
+                    <div class="strategy-card">
+                        <span class="priority-badge ${priority}">
+                            ${priority === 'high' ? '高优先级' : priority === 'medium' ? '中优先级' : '低优先级'}
+                        </span>
+                        <h6>${strategy.title || '节能策略'}</h6>
+                        <p>${strategy.description || ''}</p>
+                        ${strategy.actions ? `
+                        <ul style="padding-left: 20px; margin-bottom: 15px;">
+                            ${strategy.actions.slice(0, 3).map(a => `<li style="font-size: 0.85rem; color: #7f8c8d; margin-bottom: 5px;">${a}</li>`).join('')}
+                        </ul>
+                        ` : ''}
+                        <div class="saving-estimate">
+                            <i class="bi bi-graph-down-arrow"></i>
+                            <div class="saving-text">
+                                预计节能 <span class="saving-value">${strategy.expected_saving || 0}%</span>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            });
+            container.innerHTML = html;
+        }
+        
+        // 生成模拟策略
+        function generateMockStrategies(container, isLatest = false) {
+            const mockStrategies = [
+                {
+                    priority: 'high',
+                    title: '高峰时段节能建议',
+                    description: '当前处于用电高峰时段，建议采取以下节能措施：',
+                    expected_saving: 15,
+                    actions: [
+                        '适当提高空调设定温度（夏季+1-2°C）',
+                        '关闭非必要区域的照明',
+                        '暂停非紧急设备运行'
+                    ]
+                },
+                {
+                    priority: 'medium',
+                    title: '空调系统优化建议',
+                    description: '空调系统能耗占比较高，建议优化运行：',
+                    expected_saving: 12,
+                    actions: [
+                        '启用经济运行模式',
+                        '定期检查空调滤网清洁情况',
+                        '考虑分区控制'
+                    ]
+                },
+                {
+                    priority: 'low',
+                    title: '照明系统优化建议',
+                    description: '照明系统可进一步优化：',
+                    expected_saving: 8,
+                    actions: [
+                        '充分利用自然光',
+                        '启用人体感应开关',
+                        '使用LED高效照明'
+                    ]
+                }
+            ];
+            
+            renderStrategies(container, isLatest ? mockStrategies.slice(0, 2) : mockStrategies, isLatest);
+        }
+        
+        // 加载系统状态详情
+        function loadSystemStatus() {
+            const container = document.getElementById('system-status-detail');
+            
+            fetch(`${API_BASE}/api/system/status`)
+                .then(response => response.json())
+                .then(data => {
+                    if (data.status === 'success') {
+                        const status = data.system_status;
+                        
+                        container.innerHTML = `
+                            <div style="padding: 10px;">
+                                <div style="margin-bottom: 20px;">
+                                    <h6 style="color: var(--dark-bg); margin-bottom: 15px;">
+                                        <i class="bi bi-info-circle"></i> 系统概览
+                                    </h6>
+                                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 15px;">
+                                        <div style="background: var(--light-bg); padding: 15px; border-radius: 10px;">
+                                            <div style="font-size: 0.85rem; color: #7f8c8d;">设备总数</div>
+                                            <div style="font-size: 1.5rem; font-weight: bold; color: var(--dark-bg);">${status.total_devices}</div>
+                                        </div>
+                                        <div style="background: var(--light-bg); padding: 15px; border-radius: 10px;">
+                                            <div style="font-size: 0.85rem; color: #7f8c8d;">活跃设备</div>
+                                            <div style="font-size: 1.5rem; font-weight: bold; color: var(--success-green);">${status.active_devices}</div>
+                                        </div>
+                                        <div style="background: var(--light-bg); padding: 15px; border-radius: 10px;">
+                                            <div style="font-size: 0.85rem; color: #7f8c8d;">当前能耗</div>
+                                            <div style="font-size: 1.5rem; font-weight: bold; color: var(--info-blue);">${status.current_energy.toFixed(1)} kW</div>
+                                        </div>
+                                        <div style="background: var(--light-bg); padding: 15px; border-radius: 10px;">
+                                            <div style="font-size: 0.85rem; color: #7f8c8d;">活跃报警</div>
+                                            <div style="font-size: 1.5rem; font-weight: bold; color: ${status.active_alerts > 0 ? 'var(--danger-red)' : 'var(--success-green)'};">${status.active_alerts}</div>
+                                        </div>
+                                    </div>
+                                </div>
+                                
+                                <div>
+                                    <h6 style="color: var(--dark-bg); margin-bottom: 15px;">
+                                        <i class="bi bi-clock-history"></i> 系统状态
+                                    </h6>
+                                    <div style="background: rgba(46, 204, 113, 0.1); padding: 15px; border-radius: 10px; border-left: 4px solid var(--success-green);">
+                                        <div style="display: flex; align-items: center; gap: 10px;">
+                                            <div style="width: 12px; height: 12px; border-radius: 50%; background: var(--success-green); animation: pulse 2s infinite;"></div>
+                                            <span style="color: var(--success-green); font-weight: 600;">系统运行正常</span>
+                                        </div>
+                                        <div style="margin-top: 10px; font-size: 0.85rem; color: #7f8c8d;">
+                                            数据采集正常 | 模型预测服务运行中 | 报警系统已启用
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        `;
+                    }
+                })
+                .catch(err => {
+                    console.error('加载系统状态失败:', err);
+                    generateMockSystemStatus(container);
+                });
+        }
+        
+        // 生成模拟系统状态
+        function generateMockSystemStatus(container) {
+            container.innerHTML = `
+                <div style="padding: 10px;">
+                    <div style="margin-bottom: 20px;">
+                        <h6 style="color: var(--dark-bg); margin-bottom: 15px;">
+                            <i class="bi bi-info-circle"></i> 系统概览
+                        </h6>
+                        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 15px;">
+                            <div style="background: var(--light-bg); padding: 15px; border-radius: 10px;">
+                                <div style="font-size: 0.85rem; color: #7f8c8d;">设备总数</div>
+                                <div style="font-size: 1.5rem; font-weight: bold; color: var(--dark-bg);">5</div>
+                            </div>
+                            <div style="background: var(--light-bg); padding: 15px; border-radius: 10px;">
+                                <div style="font-size: 0.85rem; color: #7f8c8d;">活跃设备</div>
+                                <div style="font-size: 1.5rem; font-weight: bold; color: var(--success-green);">4</div>
+                            </div>
+                            <div style="background: var(--light-bg); padding: 15px; border-radius: 10px;">
+                                <div style="font-size: 0.85rem; color: #7f8c8d;">当前能耗</div>
+                                <div style="font-size: 1.5rem; font-weight: bold; color: var(--info-blue);">850.0 kW</div>
+                            </div>
+                            <div style="background: var(--light-bg); padding: 15px; border-radius: 10px;">
+                                <div style="font-size: 0.85rem; color: #7f8c8d;">活跃报警</div>
+                                <div style="font-size: 1.5rem; font-weight: bold; color: var(--warning-orange);">2</div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div>
+                        <h6 style="color: var(--dark-bg); margin-bottom: 15px;">
+                            <i class="bi bi-clock-history"></i> 系统状态
+                        </h6>
+                        <div style="background: rgba(46, 204, 113, 0.1); padding: 15px; border-radius: 10px; border-left: 4px solid var(--success-green);">
+                            <div style="display: flex; align-items: center; gap: 10px;">
+                                <div style="width: 12px; height: 12px; border-radius: 50%; background: var(--success-green); animation: pulse 2s infinite;"></div>
+                                <span style="color: var(--success-green); font-weight: 600;">系统运行正常</span>
+                            </div>
+                            <div style="margin-top: 10px; font-size: 0.85rem; color: #7f8c8d;">
+                                数据采集正常 | 模型预测服务运行中 | 报警系统已启用
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+        
+        // 执行优化
+        function runOptimization() {
+            const container = document.getElementById('optimization-list');
+            container.innerHTML = '<div class="loading"><div class="spinner"></div></div>';
+            
+            fetch(`${API_BASE}/api/optimization/run`)
+                .then(response => response.json())
+                .then(data => {
+                    if (data.status === 'success') {
+                        renderOptimizations(container, data.optimizations);
+                    }
+                })
+                .catch(err => {
+                    console.error('执行优化失败:', err);
+                    generateMockOptimizations(container);
+                });
+        }
+        
+        // 渲染优化建议
+        function renderOptimizations(container, optimizations) {
+            if (!optimizations || optimizations.length === 0) {
+                container.innerHTML = `
+                    <div class="alert alert-success" style="text-align: center; padding: 30px;">
+                        <i class="bi bi-check-circle" style="font-size: 2rem; color: #2ecc71;"></i>
+                        <p style="margin-top: 10px;">系统已处于最优状态</p>
+                    </div>
+                `;
+                return;
+            }
+            
+            let html = '';
+            optimizations.forEach(opt => {
+                const priority = opt.priority || 'medium';
+                const priorityClass = priority === 'high' ? 'danger' : priority === 'medium' ? 'warning' : 'info';
+                
+                html += `
+                    <div class="strategy-card">
+                        <span class="priority-badge ${priority}">
+                            ${priority === 'high' ? '高优先级' : priority === 'medium' ? '中优先级' : '低优先级'}
+                        </span>
+                        <h6>${opt.title || '优化建议'}</h6>
+                        <p>${opt.description || ''}</p>
+                        ${opt.actions ? `
+                        <ul style="padding-left: 20px; margin-bottom: 15px;">
+                            ${opt.actions.slice(0, 3).map(a => `<li style="font-size: 0.85rem; color: #7f8c8d; margin-bottom: 5px;">${a}</li>`).join('')}
+                        </ul>
+                        ` : ''}
+                        <div class="saving-estimate">
+                            <i class="bi bi-graph-down-arrow"></i>
+                            <div class="saving-text">
+                                预计节能 <span class="saving-value">${opt.expected_saving || 0}%</span>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            });
+            container.innerHTML = html;
+        }
+        
+        // 生成模拟优化建议
+        function generateMockOptimizations(container) {
+            const mockOptimizations = [
+                {
+                    priority: 'high',
+                    title: '空调温度优化',
+                    description: '空调系统能耗占总能耗的40%，建议调整温度设定：',
+                    expected_saving: 15,
+                    actions: [
+                        '夏季将设定温度提高1-2°C',
+                        '冬季将设定温度降低1-2°C',
+                        '启用经济运行模式'
+                    ]
+                },
+                {
+                    priority: 'medium',
+                    title: '照明系统优化',
+                    description: '照明系统能耗占比较高，建议优化：',
+                    expected_saving: 10,
+                    actions: [
+                        '充分利用自然光',
+                        '降低非必要区域亮度',
+                        '启用人体感应'
+                    ]
+                }
+            ];
+            
+            renderOptimizations(container, mockOptimizations);
+        }
+        
+        // 确认报警
+        function acknowledgeAlert(alertId) {
+            fetch(`${API_BASE}/api/alerts/acknowledge/${alertId}`, { method: 'POST' })
+                .then(response => response.json())
+                .then(data => {
+                    if (data.status === 'success') {
+                        loadAlerts();
+                        loadLatestAlerts();
+                    }
+                })
+                .catch(err => console.error('确认报警失败:', err));
+        }
+        
+        // 控制设备
+        function controlDevice(deviceId, action) {
+            fetch(`${API_BASE}/api/device/${deviceId}/control`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify({ action: action })
+            })
+                .then(response => response.json())
+                .then(data => {
+                    if (data.status === 'success') {
+                        loadDevices();
+                        loadDashboardData();
+                    } else {
+                        alert('控制失败: ' + (data.message || '未知错误'));
+                    }
+                })
+                .catch(err => {
+                    console.error('控制设备失败:', err);
+                    alert('控制设备失败，请稍后重试');
+                });
+        }
+        
+        // 刷新数据
+        function refreshData() {
+            loadDashboardData();
+            loadSystemStatus();
+        }
+        
+        // 获取设备图标类
+        function getDeviceIconClass(type) {
+            const iconMap = {
+                'hvac': 'hvac',
+                'lighting': 'lighting',
+                'server': 'server',
+                'pump': 'pump'
+            };
+            return iconMap[type] || 'other';
+        }
+        
+        // 获取设备图标
+        function getDeviceIcon(type) {
+            const iconMap = {
+                'hvac': 'bi bi-snow',
+                'lighting': 'bi bi-lightbulb',
+                'server': 'bi bi-server',
+                'pump': 'bi bi-moisture'
+            };
+            return iconMap[type] || 'bi bi-cpu';
+        }
+    </script>
+</body>
+</html>
